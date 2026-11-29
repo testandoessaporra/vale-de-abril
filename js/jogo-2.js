@@ -9073,17 +9073,17 @@ var ROUPA_PISTA=['carlos','vizinha','edvaldo','toinho','vigia','cida','moletom',
 var BAILE_FIG={jogger:'corredora',fregues:'regata',passeio:'cida',papo1:'moletom',papo2:'toinho',morador1:'carlos',morador2:'vizinha',comu1:'carlos',comu2:'toinho',comu3:'edvaldo',morador3:'pipoqueiro',mc:'toinho',vigia2:'carlos',emb0:'vigia',emb1:'toinho',emb2:'carlos',sb_b18:'vigia',sb_b19:'carlos',sb_b20:'toinho',sb_b21:'toinho',sb_b22:'vigia',sb_b23:'toinho'};
 var RUA_FIG=['vizinha','carlos','toinho','edvaldo','pipoqueiro','cida','vigia','vizinha','carlos','toinho','cida','edvaldo','pipoqueiro','vizinha','vigia','cida','carlos','edvaldo'];
 function figuraBaile(id){if(/^sb_c[0-9]+$/.test(id))return RUA_FIG[+id.slice(4)];return /^dan\d+$/.test(id)?ROUPA_PISTA[Number(id.slice(3))%ROUPA_PISTA.length]:BAILE_FIG[id];}
-function hdDe(n){var elenco=figuraBaile(n.id);if(elenco)return HD[elenco]||(FIG_PECAS[elenco]?.falhou?HD[FIG_PECAS[elenco].roupa]:null);if(n.motoDupla)return HD[n.motoModelo];if(n.id==='vigia')return HD.vigia||null;if(n.id==='chefe')return HD.professor||null;if(n.id==='pm1'||n.heroi||n.hero)return HD.policial;/* 12/11 (gd): vigia2, toinho, cidap, edvaldo, neide, junior e vizinha SAIRAM: pelo menos 3 deles viravam espetos gigantes no morro (malha estourada). So voltam um a um, com foto do jogo rodando. */var NPCID={marlene:'marlene',juca:'seujoao',bigode:'bigode',carlos:'carlos',pipoqueiro:'pipoqueiro'}[n.id];if(NPCID&&HD[NPCID])return HD[NPCID];if((n.kind==='suspeito'||n.kind==='bandido')&&!n.fem)return HD.suspeito;return null;}
+function hdDe(n){var elenco=figuraBaile(n.id);if(elenco)return HD[elenco]||(FIG_PECAS[elenco]?.falhou?HD[FIG_PECAS[elenco].roupa]:null);if(n.motoDupla)return HD[n.motoModelo];if(n.id==='vigia')return HD.vigia||null;if(n.id==='chefe')return HD.professor||null;if(n.id==='pm1'||n.heroi||n.hero)return HD.policial;/* 12/11 (gd): vigia2, toinho, cidap, edvaldo, neide, junior e vizinha SAIRAM: pelo menos 3 deles viravam espetos gigantes no morro (malha estourada). So voltam um a um, com foto do jogo rodando. */var NPCID={marlene:'marlene',juca:'seujoao',bigode:'bigode',carlos:'carlos',pipoqueiro:'pipoqueiro',junior:'junior'/* CEO 28/11 paridade: Junior HD (junior-sentado, o da previa de 19/11) em TODO grafico; antes a fonte nao tinha e ele saia no boneco antigo */}[n.id];if(NPCID&&HD[NPCID])return HD[NPCID];if((n.kind==='suspeito'||n.kind==='bandido')&&!n.fem)return HD.suspeito;return null;}
 function bocaGeo(ge,m4,dic){var mp=ge.morphAttributes.position;if(!mp||!mp.length)return;var e=new THREE.Matrix3().setFromMatrix4(m4),v=new THREE.Vector3();
   if(dic)Object.keys(dic).forEach(function(k){if(mp[dic[k]])mp[dic[k]].name=k;});
   mp.forEach(function(a){for(var i=0;i<a.count;i++){v.fromBufferAttribute(a,i).applyMatrix3(e);a.setXYZ(i,v.x,v.y,v.z);}a.needsUpdate=true;});}
 function bocaSobrancelha(m){var G=m.geometry,mp=G.morphAttributes.position;if(!mp||!mp.length)return;var d=m.morphTargetDictionary||{};Object.keys(d).forEach(function(k){if(mp[d[k]])mp[d[k]].name=k;});if(mp.some(function(a){return a.name==='sobrancelha';}))return;var z=new THREE.Float32BufferAttribute(new Float32Array(G.attributes.position.count*3),3);z.name='sobrancelha';mp.push(z);m.updateMorphTargets();}
-function hdLoad(nome,anterior){var NPCMZ={vizinha:'npc-vizinha-boca',cida:'npc-cida-boca',edvaldo:'edvaldo-expressoes-01d4ad5ef9',toinho:'toinho-expressoes',professor:'professor-assento',marlene:anterior===true?'dona-marlene-assento':'marlene-pele',vigia:'npc-vigia-hd',seujoao:'npc-seu-joao-hd',bigode:'npc-bigode-boca',carlos:'npc-carlos-boca',pipoqueiro:'npc-pipoqueiro-boca'};if(FIG_PECAS[nome])NPCMZ[nome]=FIG_PECAS[nome].arquivo;var mz=(nome==='policial'||!!NPCMZ[nome])&&mzOk();if(NPCMZ[nome]&&!mz)return;gltfTry(mz?(NPCMZ[nome]?'models/meshy/'+NPCMZ[nome]+'.glb':anterior===true?'models/meshy/heroi-pm.glb':'models/meshy/policial-hd.glb'):'models/gente/'+nome+'.glb',function(g){var m=null;g.scene.updateMatrixWorld(true);g.scene.traverse(function(o){if(o.isMesh&&!m)m=o;});if(!m)return;
+function hdLoad(nome,anterior){var NPCMZ={vizinha:'npc-vizinha-boca',cida:'npc-cida-boca',edvaldo:'edvaldo-expressoes-01d4ad5ef9',toinho:'toinho-expressoes',professor:'professor-assento',marlene:anterior===true?'dona-marlene-assento':'marlene-pele',vigia:'npc-vigia-hd',seujoao:'npc-seu-joao-hd',bigode:'npc-bigode-boca',carlos:'npc-carlos-boca',pipoqueiro:'npc-pipoqueiro-boca',junior:'junior-sentado'};if(FIG_PECAS[nome])NPCMZ[nome]=FIG_PECAS[nome].arquivo;var mz=(nome==='policial'||!!NPCMZ[nome])&&mzOk();if(NPCMZ[nome]&&!mz)return;gltfTry(mz?(NPCMZ[nome]?'models/meshy/'+NPCMZ[nome]+'.glb':anterior===true?'models/meshy/heroi-pm.glb':'models/meshy/policial-hd.glb'):'models/gente/'+nome+'.glb',function(g){var m=null;g.scene.updateMatrixWorld(true);g.scene.traverse(function(o){if(o.isMesh&&!m)m=o;});if(!m)return;
   var ge=m.geometry.clone();ge.applyMatrix4(m.matrixWorld);if(NPCMZ[nome])bocaGeo(ge,m.matrixWorld,m.morphTargetDictionary);if(nome==='policial')bocaSobrancelha(m);var uv=ge.attributes.uv;for(var k=0;!mz&&k<uv.count;k++)uv.array[k*2+1]=1-uv.array[k*2+1]; /* so V: inverter U embaralhava o atlas (farda em manchas, CEO 07/11) *//* Hunyuan grava V invertido (atlas saia em manchas) */
   HD[nome]={nome:nome,geo:ge,mat:m.material,mz:mz,gl:mz?g:null};if(nome==='policial'&&typeof FIST_TEX!=='undefined'&&FIST_TEX)fistUniform();if(nome==='policial'&&typeof PM_MAOS!=='undefined'&&PM_MAOS)pmMaosMaterial();if(nome==='professor')PROF=HD.professor;
   GLS.slice().forEach(function(n){if(hdDe(n)===HD[nome])profSkin(n,true);});
 },function(e){if(FIG_PECAS[nome]){FIG_PECAS[nome].falhou=true;ERRS.push('figurante indisponível: '+nome);GLS.slice().forEach(function(n){if(figuraBaile(n.id)===nome&&hdDe(n))profSkin(n,true);});return;}if(nome==='professor'){ERRS.push(nome+' '+(e&&e.message||e));return;}if(mz&&(nome==='marlene'||nome==='policial')&&anterior!==true){hdLoad(nome,true);return;}ERRS.push(nome+' '+(e&&e.message||e));mzErro();});}
-['professor','policial','suspeito','seujoao','bigode','carlos','pipoqueiro','vigia','marlene','vizinha','cida','edvaldo','toinho'].forEach(hdLoad);
+['professor','policial','suspeito','seujoao','bigode','carlos','pipoqueiro','vigia','marlene','vizinha','cida','edvaldo','toinho','junior'].forEach(hdLoad);
 Object.keys(FIG_PECAS).forEach(hdLoad);
 
 /* Pesos da malha: após ordenar pela altura, um ponto só pode entrar se a distância vertical couber no oitavo vizinho. Empates mantêm o índice original. */
@@ -9117,7 +9117,7 @@ function profSkin(n,tardio){
       for(var j=0;j<4;j++){I.push(bones.indexOf(sm.skeleton.bones[si.array[i*4+j]]));W.push(sw.array[i*4+j]);}}});return {P:P,I:I,W:W};}
   /* malha do Professor no espaco do NPC: altura 1,78, pe no chao, centrada, virada para o mesmo lado do homem */
   var ge=D.geo.clone(),formas=ge.morphAttributes.position;
-  if(formas&&n.id==='marlene')ge.morphAttributes.position=formas.filter(function(a){return a.name!=='saiaSentada';});
+  if(formas&&(n.id==='marlene'||n.id==='junior'))ge.morphAttributes.position=formas.filter(function(a){return a.name!=='saiaSentada'&&a.name!=='calcaSentada';});
   ge.computeBoundingBox();if(formas)ge.morphAttributes.position=formas;
   var bb=ge.boundingBox,k=(n.id==='marlene'?1.66:1.78)/(bb.max.y-bb.min.y);
   ge.translate(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);ge.scale(k,k,k);
@@ -9594,7 +9594,7 @@ function rigTick(n,r,dt){
   var al=0;if(target){var dx=target.x-n.x,dz=target.z-n.z;if(dx*dx+dz*dz>.01)al=dAng(n.yaw||0,yawTo(dx,dz));}
   var head=clamp(al*.70,-Math.PI*35/180,Math.PI*35/180),eyes=clamp(al-head,-Math.PI/9,Math.PI/9),blend=1-Math.exp(-dt*7);
   r.turn+=(head-r.turn)*blend;r.eye+=(eyes-r.eye)*blend;
-  if(r.head){r.head.rotation.y+=r.turn;if(r.f){r.f.lastTurn=r.turn;r.f.turn=r.turn;}/* rosto-vivo: cabeca viva. Osso que o mixer nao reescreveu ainda tem o que somei: tiro antes de somar de novo */var hr=r.head.rotation;if(r.hxS===hr.x&&r.hzS===hr.z){hr.x-=r.hx||0;hr.z-=r.hz||0;}var hT=S.time+(n.rfPhase||0)*1.7,hx=0,hz=0;if(tk){hx=.04*(.35+.65*r.ampS)*Math.sin(hT*3.1)+.018*Math.sin(hT*1.15);hz=.04*Math.sin(hT*.7+(r.bPh||0))+.012*Math.sin(hT*1.6);}else if(target){hx=.016*Math.sin(hT*.9);hz=.024*Math.sin(hT*.55+1);}r.hx=(r.hx||0)+(hx-(r.hx||0))*(1-Math.exp(-dt*5));r.hz=(r.hz||0)+(hz-(r.hz||0))*(1-Math.exp(-dt*4));hr.x+=r.hx;hr.z+=r.hz;r.hxS=hr.x;r.hzS=hr.z;}
+  if(r.head){r.head.rotation.y+=r.turn;if(r.f){r.f.lastTurn=r.turn;r.f.turn=r.turn;}/* rosto-vivo: cabeca viva. Osso que o mixer nao reescreveu ainda tem o que somei: tiro antes de somar de novo */var hr=r.head.rotation;if(r.hxS===hr.x)hr.x-=r.hx||0;if(r.hzS===hr.z)hr.z-=r.hz||0;/* PARIDADE MARLENE CEO 28/11 (conserto marlene-cabeca da previa 17/11): cada eixo sozinho; no desmaio a cena grava head.rotation.x e o Z somava sem fim (exorcista) */var hT=S.time+(n.rfPhase||0)*1.7,hx=0,hz=0;if(tk){hx=.04*(.35+.65*r.ampS)*Math.sin(hT*3.1)+.018*Math.sin(hT*1.15);hz=.04*Math.sin(hT*.7+(r.bPh||0))+.012*Math.sin(hT*1.6);}else if(target){hx=.016*Math.sin(hT*.9);hz=.024*Math.sin(hT*.55+1);}r.hx=(r.hx||0)+(hx-(r.hx||0))*(1-Math.exp(-dt*5));r.hz=(r.hz||0)+(hz-(r.hz||0))*(1-Math.exp(-dt*4));hr.x+=r.hx;hr.z+=r.hz;r.hxS=hr.x;r.hzS=hr.z;}
   if(r.u){var bl=a;if(n===RF_HEROI&&ROSTO.on){r.sm.material.map=r.closed?ROSTO.ct:ROSTO.mp;ROSTO.fechado=r.closed;bl=0;}r.u.face.value.set(bl,r.bm?-1:r.mouth,r.eye,r.emo);if(r.u.brow)r.u.brow.value=r.bw;if(r.u.lip)r.u.lip.value=r.bm?0:r.lp;}
   else if(r.f){var f=r.f;if(f.oc)f.oc.visible=n.kind==='suspeito'||n.kind==='bandido';var sy=(r.emo===1?.78:r.emo===2?1.25:r.emo===3?.86:r.emo===4?.9:1)*(1-.92*a);
     for(var i=0;i<f.parts.length;i++){var p=f.parts[i];p.scale.y=p.userData.sy*sy;if(i%3!==0){p.position.x=p.userData.rfX+Math.sin(r.eye)*.021;}}
@@ -10128,7 +10128,7 @@ function bandidoTick(dt){
   else if(!v.left){var name=S.fcCena&&S.fcCena.n===n?'Idle_10':n.fuga?(n.m.userData.gl&&n.m.userData.gl.cur==='Idle'?'Idle_10':'Running'):fight||S.step==='topo34'?'Idle_10':n.mode==='walk'?'Walking':'Idle_10';if(v.cur!==name)bandidoPlay(n,name,0);}
   if(v.rf.head)v.rf.head.rotation.y-=v.rf.last;
   v.mx.update(dt);rigTick(n,v.rf,dt);v.rf.last=v.rf.turn;
-  v.s.rotation.y=0;/* mesh olha +Z; atores do jogo olham -Z */
+  v.s.rotation.y=n.fuga||v.cur==='Running'||v.cur==='Walking'?Math.PI:0;/* PARIDADE FUGITIVO CEO 28/11 'corre de costas': mesh olha +Z; fuga, corrida e caminhada giram por n.yaw (frente -Z, como yawTo), luta e cenas apontam o +Z direto */
   // A queda do Fusca termina apoiada na rua. A luta no teto usa o clipe original.
   var noAsfalto=n.down&&!fight&&(n.fcCenaBody||S.fcCena&&S.fcCena.n===n);
   var apoio=noAsfalto?sm(clamp((v.a.Knock_Down.time-1.65)/.7,0,1)):0;
@@ -15090,7 +15090,7 @@ function sequenciaComeca(mode){
   TP.k=1;if(!SQV.aprox)sequenciaSom();
 }
 /* LUTA3P-INI: mesmo heroi, sem efeito dependente do nivel grafico. */
-var LUTA3P={on:false,t:0,golpe:0,ok:true,fov:0};
+var LUTA3P={on:false,t:0,golpe:0,ok:true,fov:0},LUTA_GIRO_H=.55;/* luta-combate (CEO 16/11, previa): giro que poe o peito da Combat_Stance de frente */
 function luta3pResposta(ok){LUTA3P.golpe=ok?.46:.8;LUTA3P.ok=ok;}
 function luta3pCamera(dt){
  var F=LUTA3P,T=TP,z=S.soco,n=z&&z.luta?z.n:S.step==='topo34'?NPCBY.fujao:null;
@@ -15103,13 +15103,13 @@ function luta3pCamera(dt){
  F.t+=dt;F.golpe=Math.max(0,F.golpe-dt);FIST.visible=false;VM.visible=false;P1.visible=false;PW.visible=false;
  T.m.visible=true;T.k=1;if(T.gun)T.gun.visible=false;
  /* ponytail: o heroi nao tem clipe de soco. Avanco curto do corpo com guarda existente, sem deformar ossos. */
- var name=z&&z.queda?T.cur:F.golpe>0?'Combat_Stance':'Idle_3',a=T.a[name],old=T.a[T.cur];
+ var name=z&&z.queda?T.cur:T.a.Combat_Stance?'Combat_Stance':'Idle_3',a=T.a[name],old=T.a[T.cur];/* paridade Davi (CEO 28/11): guarda de luta o tempo todo, em todo grafico; Idle_3 era a pose parada */
  if(a&&T.cur!==name){a.reset().setEffectiveWeight(1).fadeIn(.08).play();if(old)old.fadeOut(.08);T.cur=name;}
- if(T.a[T.cur]){T.a[T.cur].timeScale=1;T.a[T.cur].paused=false;}T.mx.update(dt);if(z&&z.queda)cacambaPose(T,z.queda.t,false);
+ if(T.a[T.cur]){T.a[T.cur].timeScale=F.golpe>0?1.8:1;T.a[T.cur].paused=false;}T.mx.update(dt);if(z&&z.queda)cacambaPose(T,z.queda.t,false);
  var dx=n.x-P.x,dz=n.z-P.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d,
  k=F.golpe>0?Math.sin((1-F.golpe/(F.ok?.46:.8))*Math.PI):0,passo=(F.ok?.42:-.3)*k,
  q=z&&z.queda,hy=q?groundY(P.x,P.z)+P.alt:P.y;
- T.m.position.set(P.x+ux*passo,hy+(T.oy||0),P.z+uz*passo);T.m.rotation.set(0,q?0:Math.atan2(ux,uz),q&&q.t<.65?-.2*Math.sin(Math.PI*q.t/.65):0);
+ T.m.position.set(P.x+ux*passo,hy+(T.oy||0),P.z+uz*passo);T.m.rotation.set(0,q?0:Math.atan2(ux,uz)+(T.cur==='Combat_Stance'?LUTA_GIRO_H:0),q&&q.t<.65?-.2*Math.sin(Math.PI*q.t/.65):0);
  if(!q){n.m.rotation.set(0,Math.atan2(-ux,-uz),0);}
  var cx=(P.x+n.x)*.5,cz=(P.z+n.z)*.5,cy=(hy+n.y)*.5,
  dist=Math.max(3.2,d*1.25,2.1/(Math.tan(58*Math.PI/360)*camera.aspect)),drift=Math.sin(F.t*.35)*.16;
@@ -16728,7 +16728,9 @@ function fistReset(){FIST.children.forEach(function(f){f.userData.k=0;f.userData
   /* CEO 08/11 'capricha na textura, Codex': lata de aco enferrujada e entulho de obra (texturas/codex2); cor lisa ate carregar */
   [[v,'cacamba-lata.png',[2,1]],[sc,'cacamba-entulho.png',[2,1.5]]].forEach(function(q){new THREE.TextureLoader().load('texturas/codex2/'+q[1],function(t){t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(q[2][0],q[2][1]);t.anisotropy=4;q[0].map=t;q[0].color.setRGB(1,1,1);q[0].needsUpdate=true;},undefined,function(){});});
   c.rotation.y=Math.PI/2;c.position.set(CACAMBA[0],0,CACAMBA[1]);c.name='cacamba';scene.add(c);COL.push([CACAMBA[0]-D/2,CACAMBA[1]-W/2,CACAMBA[0]+D/2,CACAMBA[1]+W/2,CACAMBA_Y]);})();
-function socoPre(n){if(S.step==='topo34'){P.x=99.4;P.z=37.5;P.y=10.2;P.alt=10.2-groundY(P.x,P.z);P.vx=P.vz=P.vy=0;n.x=97.4;n.z=37.5;n.y=10.2;}bandidoPlay(n,'Idle_10',0);n.yaw=Math.atan2(-(P.x-n.x),-(P.z-n.z));n.m.position.set(n.x,n.y,n.z);n.m.rotation.set(0,n.yaw,0);}
+/* CEO 28/11 pe enfiado no telhado: a luta pisa na laje do telhadoLutaBuild (Y=10.2+groundY), nao em 10.2 fixo */
+function socoY(){return 10.2+groundY(97.1,37.5);}
+function socoPre(n){if(S.step==='topo34'){var y=socoY();P.x=99.4;P.z=37.5;P.y=y;P.alt=y-groundY(P.x,P.z);P.vx=P.vz=P.vy=0;n.x=97.4;n.z=37.5;n.y=y;}bandidoPlay(n,'Idle_10',0);n.yaw=Math.atan2(-(P.x-n.x),-(P.z-n.z));n.m.position.set(n.x,n.y,n.z);n.m.rotation.set(0,n.yaw,0);}
 function q34Luta(n){S.step='topo34';setMark(null);setObj('');socoPre(n);var fp=new Path(TR_PTS);fcPrepara(fp,fcPerto(fp,CACAMBA[0],CACAMBA[1]));/* CEO 08/11 pos-cacamba: o Fusca do bandido JA esta estacionado ali antes da queda, nunca surge na batida */
   cenaSeq(n,DIALOGO.q34topo,function(){if(S.step!=='topo34')return;if(CB.drawn)draw(false);else sfxDraw(false);CB.shake=Math.max(CB.shake||0,.18);socoStart(n);});}
 var SOCO_SEG=6;
@@ -16809,7 +16811,7 @@ function quizFim(){var z=S.soco;if(!z)return;var R={n:z.total,i:z.i+1,right:z.ri
 }
 function socoPerdeu(){var n=S.soco.n;socoFecha();cenaSolta();S.soco=null;FIST.visible=false;setObj('');document.body.classList.remove('socoav');
   gameOverJornal('','briga','',function(){
-    n.m.visible=true;n.x=97.4;n.z=37.5;n.y=10.2;P.x=99.4;P.z=37.5;P.alt=10.2-groundY(P.x,P.z);P.vy=0;P.y=10.2;socoPre(n);socoStart(n);});}
+    n.m.visible=true;S.step='topo34';socoPre(n);socoStart(n);});}
 function socoUpdate(d){var z=S.soco;if(!z)return;var n=z.n,u=n.m.userData;
   if(z.queda){cacambaTick(z,d);return;}
   FIST.children.forEach(function(f){var before=(1-f.userData.k)*.46;f.userData.k=Math.max(0,f.userData.k-d/.46);var t=f.userData.k>0?(1-f.userData.k)*.46:-1;fistPose(f,t,S.time);if(f.userData.impact&&before<.16&&(1-f.userData.k)*.46>=.16){f.userData.impact=false;if(z.forma!=='batalha')sfx('soco');sfxAt('grunhido',n.x,n.z,.9);CB.shake=Math.max(CB.shake||0,.22);}});
@@ -17835,7 +17837,7 @@ function estMont(t,dt){/* t negativo: plano da montagem */
   var assuntos=c.n?[c.n.m]:c.viatura&&P1.visible?[P1]:[];if(EST.dog)assuntos.push(DOGM);cenaEnquadra(assuntos);
 }
 /* ABERTURA: linha do tempo [{t,k,l}] montada pela duracao real da voz: radio da VALE FM ~10 s, resmungo, clique, Central (respiro .7 s entre falas, ninguem fala por cima), clique desliga, 2 s de silencio */
-var EST_FM=8,EST_FM_URL='audio/radio/jingle-1.mp3';
+var EST_FM=21,EST_FM_URL='audio/radio/plantao-jornal.mp3';/* CEO 28/11: plantao de jornal (revelacao, 4 racas, presidente dos Estados Federados do Leste), ElevenLabs voz + fundo, 22 s; depois 'Essa droga de novo...' */
 function estAbTL(){var L=DIALOGO.estAbre,ev=[],t=.8;ev.push({t:t,k:'fm'});t+=EST_FM+.5;
   ev.push({t:t,k:'fala',l:L[0],d:lineDur(L[0])});t+=lineDur(L[0])+.5;ev.push({t:t,k:'clique'});t+=.9;
   for(var i=1;i<L.length;i++){var d=lineDur(L[i]);ev.push({t:t,k:'fala',l:L[i],d:d});t+=d+(i<L.length-1?.5:1);}
@@ -18359,8 +18361,8 @@ function sentaCadeira(n,G){
     var toe=ft.children[0];if(toe){_sw.set(fx,-.25,fz).normalize();glAim(ft,_sw);}
   });
 }
-function glSola(G){/* y mais baixo da malha com pele (sola do pe), no mundo */
-  var y=1e9,v=new THREE.Vector3();G.s.updateMatrixWorld(true);G.s.traverse(function(o){if(!o.isSkinnedMesh)return;var p=o.geometry.attributes.position;for(var i=0;i<p.count;i++){o.boneTransform(i,v);v.applyMatrix4(o.matrixWorld);if(v.y<y)y=v.y;}});return y;}
+function glSola(G){/* y mais baixo da malha com pele (sola do pe), no mundo; mede a pessoa toda (corpo HD fica fora de G.s, CEO 28/11 paridade Junior) */
+  var y=1e9,v=new THREE.Vector3(),r=G.s.parent||G.s;r.updateMatrixWorld(true);r.traverse(function(o){if(!o.isSkinnedMesh||!o.visible)return;var p=o.geometry.attributes.position;for(var i=0;i<p.count;i++){o.boneTransform(i,v);v.applyMatrix4(o.matrixWorld);if(v.y<y)y=v.y;}});return y;}
 function cap2Camera(){
   var c=S.marlene,n=NPCBY.marlene;
   if(S.phase!=='cap2')return;
@@ -26283,6 +26285,51 @@ function estFinal(){fresh();S.estPend=true;exitCar(true);enterCar();}
     tr(hip!==null&&hip>top&&hip-top<.12,'quadril '+(hip-top).toFixed(3));tr(!bad.length,'osso dentro da cadeira: '+bad.join(','));tr(pe>GY-.03&&pe<GY+.15,'pe fora do chao '+pe.toFixed(3));
     eq(Math.round(n.m.rotation.y*100),Math.round(Math.PI/2*100),'nao olha pra frente');fresh();
   });
+  T('PARIDADE JUNIOR CEO 28/11: PS1 e PS2 usam o mesmo corpo HD do Junior que o PS4 (grafico baixo nao troca modelo)',function(){
+    tr(!/BAT|GFX|QL\b|MOB/.test(String(hdDe)),'hdDe depende do grafico');tr(/junior:'junior-sentado'/.test(String(hdLoad)),'Junior sem o corpo HD junior-sentado');
+    var b0=BAT,j=NPCBY.junior,novo=!j;if(novo)j=addNPC('junior',{},{x:P.x+3,z:P.z+3,yaw:0,mode:'idle',name:'J\u00fanior'});
+    try{var alto=null;[0,1,2].forEach(function(b){BAT=b;var d=hdDe(j);if(b===0)alto=d;eq(d,alto,'grafico '+b+' trocou o modelo do Junior');});
+      if(HD.junior){eq(alto,HD.junior,'alto sem o HD do Junior');var pm=j.m.userData.profMesh;tr(pm&&pm.name==='juniorHD','Junior sem malha HD: '+(pm&&pm.name));}
+    }finally{BAT=b0;if(novo)rmN(j);}});
+  T('PARIDADE FUGITIVO CEO 28/11: na fuga o Fujao corre de frente (rosto na direcao do passo), igual no PS1, PS2 e PS4',function(){
+    if(!BANDIDO.g)return;fresh();var b0=BAT,ref=null;
+    try{[0,1,2].forEach(function(b){BAT=b;Q34E.on=true;q34Fuga();var n=NPCBY.fujao;if(!n.fuga){n.visto=true;q34Fuga();}clearSubs();tr(n.fuga,'fuga nao comecou '+b);
+      for(var k=0;k<20;k++){P.x=n.x+Math.sin(n.yaw)*4;P.z=n.z+Math.cos(n.yaw)*4;P.y=n.y;fugaUpdate(1/30);bandidoTick(1/30);}
+      var v=n.m.userData.bandido;tr(v&&v.s.parent===n.m,'Fujao sem o corpo de cena '+b);eq(v.cur,'Running','acao na fuga '+b);n.m.updateMatrixWorld(true);
+      var hf=v.s.getObjectByName('headfront').getWorldPosition(new THREE.Vector3()),hd=v.s.getObjectByName('mixamorigHead').getWorldPosition(new THREE.Vector3());
+      var rx=hf.x-hd.x,rz=hf.z-hd.z,l=Math.hypot(rx,rz)||1,dot=(rx*-Math.sin(n.yaw)+rz*-Math.cos(n.yaw))/l;
+      tr(dot>.7,'grafico '+b+': Fujao correndo de costas (rosto x passo '+dot.toFixed(2)+')');
+      var r={sy:v.s.rotation.y,cur:v.cur};if(ref)eq(JSON.stringify(r),JSON.stringify(ref),'grafico '+b+' difere do alto');else ref=r;
+      n.fuga=null;setMark(null);});
+    }finally{BAT=b0;fresh();}});
+  T('PARIDADE TELHADO CEO 28/11: na luta no telhado o pe do Fujao e do heroi pisa na laje (nao afunda), igual no PS1, PS2 e PS4',function(){
+    if(!BANDIDO.g)return;fresh();var b0=BAT,ref=null,laje=TLUTA.objetos.filter(function(o){return o.nome==='laje';})[0];tr(laje,'telhado da luta sem laje');var chao=laje.max[1];
+    try{[0,1,2].forEach(function(b){BAT=b;Q34E.on=true;q34Fuga();var n=NPCBY.fujao;if(!n.fuga){n.visto=true;q34Fuga();}clearSubs();n.fuga=null;
+      q34Luta(n);clearSubs();for(var k=0;k<10;k++)bandidoTick(1/30);
+      var v=n.m.userData.bandido;tr(v&&v.s.parent===n.m,'Fujao sem o corpo de cena '+b);n.m.updateMatrixWorld(true);
+      var sola=Math.min.apply(null,['LeftToeBase','RightToeBase','LeftFoot','RightFoot'].map(function(o){return v.s.getObjectByName('mixamorig'+o).getWorldPosition(new THREE.Vector3()).y;}))-chao;
+      tr(sola>-.01&&sola<.08,'grafico '+b+': pe do Fujao a '+sola.toFixed(3)+' m da laje');tr(Math.abs(n.y-chao)<.02&&Math.abs(P.y-chao)<.02,'grafico '+b+': luta fora da laje (Fujao '+n.y.toFixed(3)+', heroi '+P.y.toFixed(3)+', laje '+chao.toFixed(3)+')');
+      var r={y:+n.y.toFixed(3),py:+P.y.toFixed(3),sola:+sola.toFixed(2),cur:v.cur};if(ref)eq(JSON.stringify(r),JSON.stringify(ref),'grafico '+b+' difere do alto');else ref=r;
+      S.step='fuga';cenaSolta();});
+    }finally{BAT=b0;fresh();}});
+  T('PARIDADE DAVI CEO 28/11: na luta no telhado o heroi fica em guarda de luta (Combat_Stance tocando), nunca na pose parada, igual no PS1, PS2 e PS4',function(){
+    if(!BANDIDO.g)return;fresh();if(!TP.m)tpCam(0);if(!TP.m)return;tr(TP.a.Combat_Stance,'heroi sem o clipe Combat_Stance');var b0=BAT,ref=null;
+    try{[0,1,2].forEach(function(b){BAT=b;Q34E.on=true;q34Fuga();var n=NPCBY.fujao;if(!n.fuga){n.visto=true;q34Fuga();}clearSubs();n.fuga=null;
+      q34Luta(n);clearSubs();S.phase='play';for(var k=0;k<20;k++)tr(luta3pCamera(1/30),'camera da luta desligada '+b);
+      var a=TP.a[TP.cur];eq(TP.cur,'Combat_Stance','grafico '+b+': heroi sem guarda na luta');tr(a.isRunning()&&a.getEffectiveWeight()>.9,'grafico '+b+': guarda nao toca (peso '+a.getEffectiveWeight().toFixed(2)+')');tr(TP.m.visible,'heroi invisivel na luta '+b);
+      var r={cur:TP.cur,giro:+(TP.m.rotation.y-Math.atan2(n.x-P.x,n.z-P.z)).toFixed(2)};if(ref)eq(JSON.stringify(r),JSON.stringify(ref),'grafico '+b+' difere do alto');else ref=r;
+      S.step='fuga';cenaSolta();luta3pCamera(0);});
+    }finally{BAT=b0;fresh();}});
+  T('PARIDADE MARLENE CEO 28/11: no desmaio a cabeca da Dona Marlene nao gira (exorcista), igual no PS1, PS2 e PS4',function(){
+    tr(!/hxS===hr\.x&&/.test(String(rigTick)),'rig facial voltou a descontar X e Z juntos (Z soma sem fim)');
+    var b0=BAT,ref=null,qh=new THREE.Quaternion(),qs=new THREE.Quaternion();
+    try{[0,1,2].forEach(function(b){BAT=b;c2fresh();S.inCar=false;S.hostile=false;cap2Start();var c=S.marlene,n=NPCBY.marlene,u=n.m.userData,G=u.gl;tr(c.active,'escolta nao comecou '+b);if(!G||!u.fc||!u.fc.head)return;
+      var sp=G.s.getObjectByName('Spine2'),pico=0;cap2Stage('mal');
+      for(var k=0;k<330;k++){if(k===60)cap2Stage('morte');S.step='cap2';S.phase='play';P.x=n.x+1.2;P.z=n.z+1.5;camera.position.set(n.x+1.5,n.y+1.4,n.z+1.5);camera.lookAt(n.x,n.y+1,n.z);S.time+=1/30;glTick(1/30);cap2Tick(1/30);
+        n.m.updateMatrixWorld(true);u.fc.head.getWorldQuaternion(qh);sp.getWorldQuaternion(qs);pico=Math.max(pico,qh.angleTo(qs)*180/Math.PI);}
+      eq(c.stage,'morte','desmaio nao rodou '+b);tr(pico<70,'grafico '+b+': cabeca da Marlene x peito '+pico.toFixed(1)+' graus (exorcista)');
+      var r={pico:Math.round(pico/5)*5,cur:G.cur};if(ref)eq(JSON.stringify(r),JSON.stringify(ref),'grafico '+b+' difere do alto');else ref=r;});
+    }finally{BAT=b0;fresh();}});
   T('catraca CEO 10/11 montagem 2 "Junior sentado errado": na cena final ele senta na cadeira (quadril na altura do assento, a menos de 6 cm, e em cima dele, sola a menos de 3 cm do chao, joelho fora do assento), tambem depois de 2 s de cena e com a cadeira levada pela escolta',function(){estFinal();
     try{var i=EST_MK.indexOf('junior');cadeiraPara(3,44);tr(CAP2.bench[0]!==CADEIRA.x0,'teste nao levou a cadeira');EST.t=estMeio(i);estUpdate(0);estUpdate(1);estUpdate(1);var c=EST.mc,n=c.n,G=n.m.userData.gl,v=new THREE.Vector3(),chao=surfaceY(CAP2.bench[0],CAP2.bench[1]),top=chao+CAP2.seatTop;eq(n.id,'junior','ator');n.m.updateMatrixWorld(true);
       eq(CAP2.bench[0],CADEIRA.x0,'cadeira fora do lugar');G.s.getObjectByName('Hips').getWorldPosition(v);
@@ -26390,7 +26437,7 @@ function estFinal(){fresh();S.estPend=true;exitCar(true);enterCar();}
     finally{act.skipCut();estMenuTeste(function(){$('estVolta').click();});}
     ids.forEach(function(id){tr(!NPCBY[id]&&!NPCS.some(function(n){return n.id===id;}),'corpo sobrou depois da cutscene '+id);});});
   T('CEO 08/11 22h48: abertura no radio: VALE FM, resmungo, clique, 5 falas da Central antes do 1o plano, todas com mp3, sem ninguem falar por cima; desliga e 2 s de silencio',function(){estFinal();
-    try{var ev=EST_AB.ev,f=ev.filter(function(e){return e.k==='fala';}),L=DIALOGO.estAbre;eq(ev[0].k,'fm','radio nao abre a cena');tr(EST_FM>=7&&EST_FM<=11,'intervalo da radio');
+    try{var ev=EST_AB.ev,f=ev.filter(function(e){return e.k==='fala';}),L=DIALOGO.estAbre;eq(ev[0].k,'fm','radio nao abre a cena');tr(EST_FM>=7&&EST_FM<=24,'intervalo da radio');
       eq(f.length,6,'falas da abertura');eq(f[0].l.texto,'Essa droga de novo...','resmungo');tr(ev.indexOf(f[0])<ev.findIndex(function(e){return e.k==='clique';})&&ev.findIndex(function(e){return e.k==='clique';})<ev.indexOf(f[1]),'clique fora de ordem');
       tr(f[0].t>=ev[0].t+EST_FM,'heroi fala por cima da radio');
       L.forEach(function(l){tr(VOZ[vozH(lineTxt(l))],'abertura sem mp3: '+l.texto);if(l.quem==='Central'){eq(l.cls,'radio','Central sem filtro de radio');tr(VOZ[vozH(lineTxt(l))][1],'Central sem voz de radio');}else{eq(l.quem,'Você');tr(!VOZ[vozH(lineTxt(l))][1],'heroi com filtro de radio');}});
