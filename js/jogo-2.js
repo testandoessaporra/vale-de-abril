@@ -16088,6 +16088,193 @@ function pkPalmas(T,m){
  }
 }
 /* O relógio do gesto pode andar nos dois sentidos. Só a pose visual depende dele. */
+/* === DAVI PRF (CEO 06/12): so com ?farda=prf. Pecas: models/meshy/cinto-prf.glb models/meshy/coldre-prf-vazio.glb models/meshy/pistola-prf.glb models/meshy/bone-prf.glb models/meshy/mascara-regioes-prf.png texturas/viatura/brasao-prf.webp === */
+var PRF={on:QS.get('farda')==='prf',ini:0,ok:0,err:null,pist:null,cold:null,gun:null};
+function prfTinge(obj,cor){obj.traverse(function(o){if(!o.isMesh)return;o.material=o.material.clone();o.material.onBeforeCompile=function(sh){sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat prfDet=clamp(dot(diffuseColor.rgb,vec3(.299,.587,.114))*5.,.55,1.5);\ndiffuseColor.rgb=vec3('+cor+')*prfDet;');};o.material.customProgramCacheKey=function(){return 'tinta-'+cor;};o.material.needsUpdate=true;});}
+function prfQuadro(T){
+ if(!PRF.on||T!==TP)return;
+ if(!PRF.ini&&T.m&&T.colete&&T.boina&&T.coldre&&THREE.GLTFLoader){PRF.ini=1;prfCarrega(T);}
+ if(!PRF.ok)return;
+ T.boina.visible=false;
+ if(T.coldre&&T.coldre!==PRF.cold){PRF.cold=T.coldre;var ag0=T.coldre.userData.arma;T.coldre.children.forEach(function(o){if(o===ag0)o.children.forEach(function(x){x.visible=false;});else o.visible=false;});}
+ if(T.gun&&T.gun!==PRF.gun){PRF.gun=T.gun;prfTinge(T.gun,'.25,.16,.07');}
+ var ag=T.coldre&&T.coldre.userData.arma;if(PRF.pist)PRF.pist.visible=!ag||ag.visible;
+}
+function prfCarrega(T){
+ var tx=function(u){return new Promise(function(ok,bad){new THREE.TextureLoader().load(u,ok,undefined,bad);});};
+ var gl=function(u){return new Promise(function(ok,bad){new THREE.GLTFLoader().load(u,function(r){ok(r.scene);},undefined,bad);});};
+ Promise.all([tx('models/meshy/mascara-regioes-prf.png'),tx('texturas/viatura/brasao-prf.webp'),gl('models/meshy/bone-prf.glb'),gl('models/meshy/cinto-prf.glb'),gl('models/meshy/coldre-prf-vazio.glb'),gl('models/meshy/pistola-prf.glb')])
+ .then(function(r){prfAplica(T,r[0],r[1],r[2],r[3],r[4],r[5]);PRF.ok=1;})
+ .catch(function(e){PRF.err=String(e&&e.message||e);ERRS.push('davi prf '+PRF.err);});
+}
+function prfAplica(T,mascara,imagemBrasao,bone,cinto,vazio,pist){
+ var m=T.m,corpo=null;m.traverse(function(o){if(o.isSkinnedMesh&&!corpo)corpo=o;});
+ if(!corpo)throw Error('corpo ausente');
+ var pai=m.parent,mp=m.position.clone(),mq=m.quaternion.clone(),ms=m.scale.clone(),mv=m.visible,s=new THREE.Scene();
+ var poseAnterior=corpo.skeleton.bones.map(function(o){return [o.position.clone(),o.quaternion.clone(),o.scale.clone()];});
+ m.position.set(0,T.oy||0,0);m.rotation.set(0,0,0);s.add(m);m.updateMatrixWorld(true);
+ try{
+ mascara.flipY=false;mascara.magFilter=THREE.NearestFilter;mascara.minFilter=THREE.NearestFilter;mascara.generateMipmaps=false;mascara.needsUpdate=true;
+ var mat=corpo.material.clone();corpo.material=mat;
+ var ossos=corpo.skeleton.bones.map(function(o){return o.name;});
+ var iL=ossos.indexOf('mixamorigLeftArm'),iR=ossos.indexOf('mixamorigRightArm');
+ if(iL<0||iR<0)throw Error('Ossos do braco ausentes');
+ mat.extensions={derivatives:true};
+ mat.onBeforeCompile=function(shader){
+  shader.uniforms.invBracoL={value:corpo.skeleton.boneInverses[iL]};
+  shader.uniforms.invBracoR={value:corpo.skeleton.boneInverses[iR]};
+  shader.uniforms.mascaraRegioes={value:mascara};
+  shader.vertexShader='varying vec3 vFarda;\nvarying vec3 vFardaN;\nvarying vec4 vBraco;\nvarying float vAnte;\nuniform mat4 invBracoL;\nuniform mat4 invBracoR;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   vFarda=position;vFardaN=objectNormal;
+   if(position.y>1.615&&abs(position.x)<.12){transformed.y=1.615+(position.y-1.615)*.55;transformed.xz*=.985;}
+   if(position.y>.92&&position.y<.975&&abs(position.x)<.23)transformed-=normalize(objectNormal)*.012;
+   float wB=0.;vAnte=0.;
+   for(int j=0;j<4;j++){float id=skinIndex[j];if(abs(id-${iL}.)<.5||abs(id-${iL+1}.)<.5||abs(id-${iR}.)<.5||abs(id-${iR+1}.)<.5)wB+=skinWeight[j];if(abs(id-${iL+1}.)<.5||abs(id-${iR+1}.)<.5)vAnte+=skinWeight[j];}
+   vBraco=vec4(((position.x>0.?invBracoL:invBracoR)*vec4(position,1.)).xyz,wB);`);
+  shader.fragmentShader='uniform sampler2D mascaraRegioes;\nvarying vec3 vFarda;\nvarying vec3 vFardaN;\nvarying vec4 vBraco;\nvarying float vAnte;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   float y=vFarda.y, ax=abs(vFarda.x), camisaF=0.;
+   vec3 original=diffuseColor.rgb;
+   float regiao=floor(texture2D(mascaraRegioes,vUv).r*255.+.5);
+   if(abs(regiao-7.)<.5&&y>1.44&&vFarda.z>.022&&original.r-original.g>.072)regiao=1.;
+   if(vAnte>.5&&regiao>1.5&&original.r-original.g>.072)regiao=1.;
+   if(regiao>1.5 && y<1.50){
+    float brilho=1.;
+    vec3 cor=regiao>3.5&&regiao<4.5?vec3(.23,.12,.045):vec3(.31,.24,.10);
+    if(abs(regiao-2.)<.5||abs(regiao-6.)<.5||abs(regiao-7.)<.5){
+     camisaF=1.;
+     brilho=clamp(dot(original,vec3(.299,.587,.114))/.42,.80,1.18);
+     cor=vec3(.0125,.0195,.041);
+     vec2 uvT=vUv*420.;vec2 fw=fwidth(uvT);float nitidez=clamp(1.-max(fw.x,fw.y)*.35,0.,1.);
+     vec2 gr=abs(fract(uvT)-.5);float grade=max(step(.40,gr.x),step(.40,gr.y));
+     float trama=fract(sin(dot(floor(vUv*1700.),vec2(12.9898,78.233)))*43758.5453);
+     cor*=1.+nitidez*(-.13*grade+.06*(trama-.5));
+     float braco=smoothstep(.45,.6,vBraco.w);
+     vec3 b=vBraco.xyz;float fora=sign(vFarda.x)*vFardaN.x;
+     cor*=mix(1.,1.04+.05*sin(b.y*23.+b.x*9.)*sin(b.z*17.),braco);
+     cor*=1.-.38*(1.-smoothstep(.0,.035,abs(vBraco.w-.5)))*step(1.12,y);
+     if(braco>.5 && fora>.35 && b.y>.05 && b.y<.19 && vFarda.z>-.095 && vFarda.z<-.012){
+      float pu=(vFarda.z+.095)/.083, pv=(b.y-.05)/.14;
+      float borda=min(min(pu,1.-pu),min(pv,1.-pv));
+      cor*=1.07;
+      if(borda<.06 && fract((pu+pv)*38.)<.55)cor*=.55;
+      if(borda<.025)cor*=.7;
+     }
+     if(abs(regiao-6.)<.5){
+      float ang=atan(vFarda.x,vFarda.z);
+      cor=vec3(.0114,.0178,.0375)*(.86+.14*abs(sin(ang*70.)));
+      brilho=clamp(brilho,.9,1.1);
+     }
+     if(abs(regiao-7.)<.5)cor*=1.-.12*smoothstep(1.43,1.49,y);
+    }
+    if(abs(regiao-5.)<.5&&ax>.135)cor=vec3(.0125,.0195,.041);
+    if(camisaF<1.5)diffuseColor.rgb=cor*brilho;
+   }`).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(camisaF>.5)roughnessFactor=1.;').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(camisaF>.5)metalnessFactor=0.;');
+ };
+ mat.customProgramCacheKey=function(){return 'davi-prf-farda-mascara';};
+ mat.needsUpdate=true;
+ var dorsal=document.createElement('canvas');dorsal.width=512;dorsal.height=256;
+ var dx=dorsal.getContext('2d');dx.fillStyle='#141b30';dx.fillRect(0,0,512,256);dx.fillStyle='#f6ce39';dx.font='bold 220px Arial';dx.textAlign='center';dx.textBaseline='middle';dx.fillText('PRF',256,135);
+ var dorsalTexture=new THREE.CanvasTexture(dorsal);dorsalTexture.encoding=THREE.sRGBEncoding;
+ T.colete.traverse(function(o){
+  if(!o.isMesh)return;
+  if(o.name==='colete-brasao-direito'||o.name==='colete-tarjeta-esquerda'){
+   o.geometry=o.geometry.clone();o.geometry.computeBoundingBox();var centro=o.geometry.boundingBox.getCenter(new THREE.Vector3());
+   var pos=o.geometry.attributes.position;for(var i=0;i<pos.count;i++)pos.setXYZ(i,centro.x+(pos.getX(i)-centro.x)*1.5,centro.y+(pos.getY(i)-centro.y)*1.5,centro.z+(pos.getZ(i)-centro.z)*1.5);pos.needsUpdate=true;
+   var placa=document.createElement('canvas');placa.width=512;placa.height=o.name==='colete-brasao-direito'?512:128;
+   var px=placa.getContext('2d');px.fillStyle='#141b30';px.fillRect(0,0,placa.width,placa.height);px.fillStyle='#f6ce39';px.font='bold '+(placa.height===512?180:90)+'px Arial';px.textAlign='center';px.textBaseline='middle';px.fillText('PRF',256,placa.height===512?256:68);
+   o.material=o.material.clone();o.material.map=new THREE.CanvasTexture(placa);o.material.map.encoding=THREE.sRGBEncoding;return;
+  }
+  var anterior=o.material.onBeforeCompile;o.material=o.material.clone();
+  o.material.onBeforeCompile=function(shader){
+   if(anterior)anterior.call(this,shader);if(shader.uniforms.letreiroDorsal){shader.uniforms.letreiroDorsal.value=dorsalTexture;shader.fragmentShader=shader.fragmentShader.replace('vec2(.82,.37)','vec2(1.1,.48)');}
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=vec3(.004,.008,.044)*clamp(dot(diffuseColor.rgb,vec3(.299,.587,.114))/.3,.65,1.5);');
+  };o.material.customProgramCacheKey=function(){return 'colete-prf-v5';};o.material.needsUpdate=true;
+ });
+ imagemBrasao.encoding=THREE.sRGBEncoding;
+ var brasao=new THREE.Mesh(new THREE.PlaneGeometry(.055,.07),new THREE.MeshBasicMaterial({map:imagemBrasao,transparent:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1}));
+ brasao.material.onBeforeCompile=function(shader){
+  shader.vertexShader='varying float vBrasaoFrente;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvBrasaoFrente=abs(dot(normalize(normalMatrix*normal),normalize(-mvPosition.xyz)));');
+  shader.fragmentShader='varying float vBrasaoFrente;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vBrasaoFrente<.15)discard;');
+ };
+ T.boina.visible=false;
+ var cabeca=m.getObjectByName('mixamorigHead')||m.getObjectByName('mixamorig:Head');
+ if(!cabeca)throw Error('Osso da cabeca ausente');cabeca.add(bone);bone.scale.setScalar(.95);bone.position.set(0,-.032,-.005);bone.rotation.x=-.1;
+ bone.traverse(function(o){if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+ var hips=m.getObjectByName('mixamorigHips');if(!hips)throw Error('Osso Hips ausente');
+ corpo.skeleton.pose();m.updateMatrixWorld(true);
+ var caixa=new THREE.Box3(),p=corpo.geometry.attributes.position,v=new THREE.Vector3();
+ for(var i=0;i<p.count;i++)if(p.getY(i)>.92&&p.getY(i)<.975&&Math.abs(p.getX(i))<.23){v.fromBufferAttribute(p,i);corpo.boneTransform(i,v);corpo.localToWorld(v);caixa.expandByPoint(v);}
+ if(caixa.isEmpty())throw Error('Faixa do cinto sem geometria');
+ prfTinge(cinto,'.35,.25,.13');
+ cinto.traverse(function(o){if(o.isMesh){o.castShadow=true;o.frustumCulled=false;o.material.polygonOffset=true;o.material.polygonOffsetFactor=-2;o.material.polygonOffsetUnits=-2;}});/* fio claro da cintura: borda do cinto ganha da camisa no z */
+ s.add(cinto);
+ var inicial=new THREE.Box3().setFromObject(cinto).getSize(new THREE.Vector3()),alvo=caixa.getSize(new THREE.Vector3());
+ cinto.scale.set((alvo.x+.02)/inicial.x,(alvo.x+.02)/inicial.x,(alvo.z+.02)/inicial.z);cinto.updateMatrixWorld(true);
+ cinto.position.add(caixa.getCenter(new THREE.Vector3()).sub(new THREE.Box3().setFromObject(cinto).getCenter(new THREE.Vector3())));cinto.updateMatrixWorld(true);hips.attach(cinto);
+ var perna=m.getObjectByName('mixamorigRightUpLeg');if(!perna)throw Error('Osso da perna direita ausente');
+ prfTinge(vazio,'.25,.16,.07');prfTinge(pist,'.25,.16,.07');
+ var coldre=new THREE.Group();coldre.add(vazio);coldre.add(pist);
+ coldre.traverse(function(o){if(o.isMesh){o.castShadow=true;o.frustumCulled=false;}});
+ coldre.rotation.set(0,-Math.PI/2,-.1);coldre.scale.setScalar(.336);s.add(coldre);coldre.updateMatrixWorld(true);
+ var caixaCold=new THREE.Box3().setFromObject(coldre),tamanhoCold=caixaCold.getSize(new THREE.Vector3());
+ var centroCold=new THREE.Vector3(caixa.min.x-tamanhoCold.x/2+.10,caixa.min.y-.04-tamanhoCold.y/2,caixa.getCenter(new THREE.Vector3()).z);
+ coldre.position.add(centroCold.sub(caixaCold.getCenter(new THREE.Vector3())));coldre.updateMatrixWorld(true);
+ var tiras=[],si=corpo.geometry.attributes.skinIndex,sw=corpo.geometry.attributes.skinWeight,ossoPerna=corpo.skeleton.bones.indexOf(perna);
+ vazio.traverse(function(peca){
+  if(!peca.isMesh)return;
+  var vertices=peca.geometry.attributes.position,selecao=[];
+  [[-.43,-.27],[-.20,.01]].forEach(function(limite){
+   var min=Infinity,max=-Infinity;
+   for(var i=0;i<vertices.count;i++)if(vertices.getX(i)>.1&&vertices.getY(i)>limite[0]&&vertices.getY(i)<limite[1]){
+    var ponto=peca.localToWorld(new THREE.Vector3().fromBufferAttribute(vertices,i));corpo.worldToLocal(ponto);min=Math.min(min,ponto.y);max=Math.max(max,ponto.y);
+   }
+   if(!isFinite(min))throw Error('Tira do coldre ausente');
+   var altura=(min+max)/2,secao=new THREE.Box3();
+   for(var i=0;i<p.count;i++)if(Math.abs(p.getY(i)-altura)<.025){var peso=0;for(var j=0;j<4;j++)if(si.array[i*4+j]===ossoPerna)peso+=sw.array[i*4+j];if(peso>.6)secao.expandByPoint(new THREE.Vector3().fromBufferAttribute(p,i));}
+   if(secao.isEmpty())throw Error('Secao da coxa ausente');
+   var centro=secao.getCenter(new THREE.Vector3()),faixa=prfFaixa(corpo,{x:centro.x,z:centro.z,raio:.12},altura-.0175,altura+.0175,.004);
+   faixa.material.color.setRGB(.14,.085,.035);tiras.push(faixa);
+  });
+  for(var i=0;i<vertices.count;i+=3){var remover=true;for(var j=0;j<3;j++){var x=vertices.getX(i+j),y=vertices.getY(i+j);if(x<=.04||!((y>-.43&&y<-.27)||(y>-.20&&y<.01)))remover=false;}if(!remover)selecao.push(i,i+1,i+2);}
+  peca.geometry=peca.geometry.clone();peca.geometry.setIndex(selecao);
+ });
+ perna.attach(coldre);PRF.pist=pist;
+ s.add(brasao);brasao.position.set(.14,1.335,.15);brasao.updateMatrixWorld(true);T.colete.attach(brasao);
+ }finally{
+  corpo.skeleton.bones.forEach(function(o,i){o.position.copy(poseAnterior[i][0]);o.quaternion.copy(poseAnterior[i][1]);o.scale.copy(poseAnterior[i][2]);});
+  if(pai)pai.add(m);else s.remove(m);m.position.copy(mp);m.quaternion.copy(mq);m.scale.copy(ms);m.visible=mv;m.updateMatrixWorld(true);
+ }
+}
+function prfFaixa(corpo,eixo,y0,y1,folga){
+ var geo=corpo.geometry,p=geo.attributes.position,indices=geo.index,triangulos=[];
+ for(var i=0;i<(indices?indices.count:p.count);i+=3){
+  var ids=[0,1,2].map(function(j){return indices?indices.getX(i+j):i+j;});
+  if(ids.some(function(id){return p.getY(id)>y0-.085&&p.getY(id)<y1+.105&&Math.abs(p.getX(id)-eixo.x)<eixo.raio*2;}))triangulos.push.apply(triangulos,ids);
+ }
+ var apoio=new THREE.BufferGeometry();apoio.setAttribute('position',p);apoio.setIndex(triangulos);
+ var superficie=new THREE.Mesh(apoio,new THREE.MeshBasicMaterial({side:THREE.DoubleSide})),raio=new THREE.Raycaster();
+ superficie.updateMatrixWorld(true);
+ var pontos=[],uv=[],pele=[],pesos=[],faces=[],si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight;
+ for(var linha=0;linha<8;linha++)for(var coluna=0;coluna<=48;coluna++){
+  var angulo=coluna/48*Math.PI*2,dir=new THREE.Vector3(Math.sin(angulo),0,Math.cos(angulo));
+  var altura=y0+(y1-y0)*Math.min(linha,5)/5,origem=new THREE.Vector3(eixo.x,altura,eixo.z);
+  raio.set(origem,dir);var hit=raio.intersectObject(superficie,false)[0];
+  if(!hit)throw Error('Faixa sem apoio na linha '+linha+', coluna '+coluna);
+  var ponto=hit.point.clone().addScaledVector(dir,folga+(linha>=6?.003:0));if(linha===7)ponto.y-=.004;
+  pontos.push(ponto.x,ponto.y,ponto.z);uv.push(coluna/48*8,linha/5);
+  var face=hit.face,bary=new THREE.Vector3();THREE.Triangle.getBarycoord(hit.point,new THREE.Vector3().fromBufferAttribute(p,face.a),new THREE.Vector3().fromBufferAttribute(p,face.b),new THREE.Vector3().fromBufferAttribute(p,face.c),bary);
+  var acumulado={},vertices=[face.a,face.b,face.c],coef=[bary.x,bary.y,bary.z];
+  vertices.forEach(function(id,k){for(var j=0;j<4;j++){var osso=si.array[id*4+j];acumulado[osso]=(acumulado[osso]||0)+sw.array[id*4+j]*coef[k];}});
+  var maiores=Object.keys(acumulado).sort(function(a,b){return acumulado[b]-acumulado[a];}).slice(0,4),total=maiores.reduce(function(soma,id){return soma+acumulado[id];},0);
+  if(!total)throw Error('Faixa sem pesos');for(var j=0;j<4;j++){pele.push(j<maiores.length?+maiores[j]:0);pesos.push(j<maiores.length?acumulado[maiores[j]]/total:0);}
+  if(linha&&coluna){var atual=linha*49+coluna;faces.push(atual,atual-1,atual-49,atual-1,atual-50,atual-49);}
+ }
+ apoio.dispose();superficie.material.dispose();
+ var malha=new THREE.BufferGeometry();malha.setAttribute('position',new THREE.Float32BufferAttribute(pontos,3));malha.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));malha.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(pele,4));malha.setAttribute('skinWeight',new THREE.Float32BufferAttribute(pesos,4));malha.setIndex(faces);malha.computeVertexNormals();
+ var tecido=new THREE.MeshStandardMaterial({color:0x1a2134,roughness:1,metalness:0,side:THREE.DoubleSide,skinning:true});
+ var faixa=new THREE.SkinnedMesh(malha,tecido);corpo.add(faixa);faixa.bind(corpo.skeleton,corpo.bindMatrix.clone());faixa.frustumCulled=false;return faixa;
+}
+/* === fim DAVI PRF === */
 const SQ_CONTATO=.46;
 function saqueEstado(T,dt){
  const drawn=!!CB.drawn;
@@ -16414,7 +16601,7 @@ if(P.mt&&P.mt.b){var mt=P.mt,alvo=Math.atan2(mt.nx,mt.nz);T.m.rotation.y+=dAng(T
 var am=CB&&CB.drawn&&(ads()||CB.aimHold||CB.kick>.05);T.aim=(T.aim||0)+((am?1:0)-(T.aim||0))*Math.min(1,dt*(am?10:12));/* Baixa sem arrastar o braço; a subida mantém a curva da empunhadura aprovada. */if(T.gun&&CB&&CB.drawn){/* mira por codigo: braco direito estende na direcao da camera; arma sempre alinhada (baixa em repouso, na mira ao mirar) */if(!T.v1){T.v1=new THREE.Vector3();T.v2=new THREE.Vector3();T.fw=new THREE.Vector3();T.q1=new THREE.Quaternion();T.q2=new THREE.Quaternion();T.q3=new THREE.Quaternion();T.e1=new THREE.Euler(0,0,0,'YXZ');}T.m.updateMatrixWorld(true);/* O movimento relaxado cede à mira e às ações com animação própria. */
  var alvo=livre?1-sm(clamp((sp-2.4)/.8,0,1)):0;T.pronto=(T.pronto||0)+(alvo-(T.pronto||0))*Math.min(1,dt*11);
  var ponte=1-sm(clamp(T.aim/.72,0,1)),baixo=livre?(P.crouch?ponte:1)*T.pronto*(1-T.aim):0,emp=T.aim+baixo,localY=T.m.rotation.y+Math.PI,delta=Math.atan2(Math.sin(localY-cy),Math.cos(localY-cy)),yawEmp=cy+delta*baixo,pt=(L.pitch||0)*(1-baixo)-.21*baixo;T.emp=emp;T.folga=livre?ponte*T.pronto*(1-sm(T.aim)):0;
- if(emp>.02&&CB.reload<=0){T.fw.set(-Math.sin(yawEmp)*Math.cos(pt),Math.sin(pt),-Math.cos(yawEmp)*Math.cos(pt));['RightArm','RightForeArm'].forEach(function(n){var b=T.m.getObjectByName('mixamorig'+n)||T.m.getObjectByName('mixamorig:'+n),c=b&&b.children[0];if(!c)return;b.getWorldPosition(T.v1);c.getWorldPosition(T.v2).sub(T.v1).normalize();T.q1.setFromUnitVectors(T.v2,T.fw);T.q2.set(0,0,0,1).slerp(T.q1,emp);b.getWorldQuaternion(T.q1);T.q2.multiply(T.q1);b.parent.getWorldQuaternion(T.q3);b.quaternion.copy(T.q3.invert().multiply(T.q2));b.updateMatrixWorld(true);});var mu0=MM.u;if(P.crouch&&AG.mu)MM.u=AG.mu;if(P.crouch&&AG.mi&&T.cur==='Cautious_Crouch_Walk_Forward')agMira(T,T.fw,yawEmp,emp,AG.ml);else if(!P.crouch&&AG.pe&&(!passo||pronto&&!mira))agMira(T,T.fw,yawEmp,emp,AG.pe);/* mira de pe (CEO 17/11): cotovelos fora do colete */else maoMira(T,T.fw,yawEmp,emp);MM.u=mu0;}if(!CB.reload){T.e1.set(-1.15*(1-emp)+pt*emp,yawEmp,0);T.q2.setFromEuler(T.e1);T.gun.parent.getWorldQuaternion(T.q3);T.gun.quaternion.copy(T.q3.invert().multiply(T.q2));armaMao(T,yawEmp,emp);}}else T.pronto=T.emp=T.folga=0;/* CEO 12/11 (hh): em 3a pessoa o Pipoca no colo ficava escondido atras do tronco e o heroi de bracos caidos (parecia que nao pegou). Agora vai debaixo do braco ESQUERDO (a vista da camera) e o braco esquerdo segura; o direito segue livre para correr e atirar */if(typeof CARRY!=='undefined'&&CARRY.ser==='dog'){if(!T.cb){T.cb=['LeftArm','LeftForeArm','LeftHand'].map(function(n){return T.m.getObjectByName('mixamorig'+n)||T.m.getObjectByName('mixamorig:'+n);});T.c1=new THREE.Vector3();T.c2=new THREE.Vector3();T.c3=new THREE.Vector3();T.cq1=new THREE.Quaternion();T.cq2=new THREE.Quaternion();T.cq3=new THREE.Quaternion();}if(T.cb[0]&&T.cb[1]&&T.cb[2]){var cry=T.m.rotation.y,cfx=Math.sin(cry),cfz=Math.cos(cry);(DOGM.userData.hd?[[0,1,.9,-.93,.65],[1,2,-.35,-.20,.90]]:[[0,1,.30,-.80,.45],[1,2,-.45,.20,.85]]).forEach(function(e){var b=T.cb[e[0]],c=T.cb[e[1]];T.m.updateMatrixWorld(true);b.getWorldPosition(T.c1);c.getWorldPosition(T.c2).sub(T.c1).normalize();T.c3.set(cfz*e[2]+cfx*e[4],e[3],-cfx*e[2]+cfz*e[4]).normalize();T.cq1.setFromUnitVectors(T.c2,T.c3);b.getWorldQuaternion(T.cq2);T.cq1.multiply(T.cq2);b.parent.getWorldQuaternion(T.cq3);b.quaternion.copy(T.cq3.invert().multiply(T.cq1));});}}bracoTrajeto(T,false,dt);if(livre&&emp>.01)encaixaLuva(T,emp);pkPalmas(T,P.mt);saquePose(T);var kk=Math.min(1,Math.max(0,(T.k-.3)/.7)),d=(1.5-(T.aim||0)*.5)*kk,sd=.5*kk;/* CEO 12/11 (hm): camera por cima do ombro mais perto (estilo Resident Evil 4): costas do heroi em evidencia; na mira chega a 1 m */for(var q=0;q<4;q++){var cx=P.x+Math.sin(cy)*d+Math.cos(cy)*sd,cz=P.z+Math.cos(cy)*d-Math.sin(cy)*sd;var vx=cx-CAR.position.x,vz=cz-CAR.position.z,vr=CAR.rotation.y,vc=Math.cos(vr),vs=Math.sin(vr);if(Math.abs(vx*vc-vz*vs)>1.2||Math.abs(vx*vs+vz*vc)>2.8)break;d*=.6;}var rec=tpOmbroPilha(T,cy,d,sd,.03*kk-Math.sin(L.pitch)*d*.6,dt);d=rec.x;sd=rec.z;camera.position.x+=Math.sin(cy)*d+Math.cos(cy)*sd;camera.position.z+=Math.cos(cy)*d-Math.sin(cy)*sd;if(d<.8)T.m.visible=false;/* camera encostada (viatura atras ou meio da troca): some o boneco em vez de a camera entrar nele */camera.position.y+=rec.y;/* CEO 12/11 (gp): a camera fica meio metro ao lado do ombro; sem isto a cruz da mira caia ao lado do alvo (no poste). Agora ela converge para onde o tiro chega */T.ct=(T.ct||0)-dt;if(T.ct<=0){T.ct=.12;var ar=CB&&CB.drawn?aimRay(shotRange(),.14,0,0,true):null;T.cD=ar?ar.d:25;}T.cd=(T.cd||25)+(T.cD-(T.cd||25))*Math.min(1,dt*8);var cdd=T.cd+d;camera.rotation.y+=Math.atan2(sd,cdd);camera.rotation.x-=Math.atan2(rec.y,cdd);if(CARRY.ser==='dog')pipocaColo3p(T);}
+ if(emp>.02&&CB.reload<=0){T.fw.set(-Math.sin(yawEmp)*Math.cos(pt),Math.sin(pt),-Math.cos(yawEmp)*Math.cos(pt));['RightArm','RightForeArm'].forEach(function(n){var b=T.m.getObjectByName('mixamorig'+n)||T.m.getObjectByName('mixamorig:'+n),c=b&&b.children[0];if(!c)return;b.getWorldPosition(T.v1);c.getWorldPosition(T.v2).sub(T.v1).normalize();T.q1.setFromUnitVectors(T.v2,T.fw);T.q2.set(0,0,0,1).slerp(T.q1,emp);b.getWorldQuaternion(T.q1);T.q2.multiply(T.q1);b.parent.getWorldQuaternion(T.q3);b.quaternion.copy(T.q3.invert().multiply(T.q2));b.updateMatrixWorld(true);});var mu0=MM.u;if(P.crouch&&AG.mu)MM.u=AG.mu;if(P.crouch&&AG.mi&&T.cur==='Cautious_Crouch_Walk_Forward')agMira(T,T.fw,yawEmp,emp,AG.ml);else if(!P.crouch&&AG.pe&&(!passo||pronto&&!mira))agMira(T,T.fw,yawEmp,emp,AG.pe);/* mira de pe (CEO 17/11): cotovelos fora do colete */else maoMira(T,T.fw,yawEmp,emp);MM.u=mu0;}if(!CB.reload){T.e1.set(-1.15*(1-emp)+pt*emp,yawEmp,0);T.q2.setFromEuler(T.e1);T.gun.parent.getWorldQuaternion(T.q3);T.gun.quaternion.copy(T.q3.invert().multiply(T.q2));armaMao(T,yawEmp,emp);}}else T.pronto=T.emp=T.folga=0;/* CEO 12/11 (hh): em 3a pessoa o Pipoca no colo ficava escondido atras do tronco e o heroi de bracos caidos (parecia que nao pegou). Agora vai debaixo do braco ESQUERDO (a vista da camera) e o braco esquerdo segura; o direito segue livre para correr e atirar */if(typeof CARRY!=='undefined'&&CARRY.ser==='dog'){if(!T.cb){T.cb=['LeftArm','LeftForeArm','LeftHand'].map(function(n){return T.m.getObjectByName('mixamorig'+n)||T.m.getObjectByName('mixamorig:'+n);});T.c1=new THREE.Vector3();T.c2=new THREE.Vector3();T.c3=new THREE.Vector3();T.cq1=new THREE.Quaternion();T.cq2=new THREE.Quaternion();T.cq3=new THREE.Quaternion();}if(T.cb[0]&&T.cb[1]&&T.cb[2]){var cry=T.m.rotation.y,cfx=Math.sin(cry),cfz=Math.cos(cry);(DOGM.userData.hd?[[0,1,.9,-.93,.65],[1,2,-.35,-.20,.90]]:[[0,1,.30,-.80,.45],[1,2,-.45,.20,.85]]).forEach(function(e){var b=T.cb[e[0]],c=T.cb[e[1]];T.m.updateMatrixWorld(true);b.getWorldPosition(T.c1);c.getWorldPosition(T.c2).sub(T.c1).normalize();T.c3.set(cfz*e[2]+cfx*e[4],e[3],-cfx*e[2]+cfz*e[4]).normalize();T.cq1.setFromUnitVectors(T.c2,T.c3);b.getWorldQuaternion(T.cq2);T.cq1.multiply(T.cq2);b.parent.getWorldQuaternion(T.cq3);b.quaternion.copy(T.cq3.invert().multiply(T.cq1));});}}bracoTrajeto(T,false,dt);if(livre&&emp>.01)encaixaLuva(T,emp);pkPalmas(T,P.mt);saquePose(T);prfQuadro(T);var kk=Math.min(1,Math.max(0,(T.k-.3)/.7)),d=(1.5-(T.aim||0)*.5)*kk,sd=.5*kk;/* CEO 12/11 (hm): camera por cima do ombro mais perto (estilo Resident Evil 4): costas do heroi em evidencia; na mira chega a 1 m */for(var q=0;q<4;q++){var cx=P.x+Math.sin(cy)*d+Math.cos(cy)*sd,cz=P.z+Math.cos(cy)*d-Math.sin(cy)*sd;var vx=cx-CAR.position.x,vz=cz-CAR.position.z,vr=CAR.rotation.y,vc=Math.cos(vr),vs=Math.sin(vr);if(Math.abs(vx*vc-vz*vs)>1.2||Math.abs(vx*vs+vz*vc)>2.8)break;d*=.6;}var rec=tpOmbroPilha(T,cy,d,sd,.03*kk-Math.sin(L.pitch)*d*.6,dt);d=rec.x;sd=rec.z;camera.position.x+=Math.sin(cy)*d+Math.cos(cy)*sd;camera.position.z+=Math.cos(cy)*d-Math.sin(cy)*sd;if(d<.8)T.m.visible=false;/* camera encostada (viatura atras ou meio da troca): some o boneco em vez de a camera entrar nele */camera.position.y+=rec.y;/* CEO 12/11 (gp): a camera fica meio metro ao lado do ombro; sem isto a cruz da mira caia ao lado do alvo (no poste). Agora ela converge para onde o tiro chega */T.ct=(T.ct||0)-dt;if(T.ct<=0){T.ct=.12;var ar=CB&&CB.drawn?aimRay(shotRange(),.14,0,0,true):null;T.cD=ar?ar.d:25;}T.cd=(T.cd||25)+(T.cD-(T.cd||25))*Math.min(1,dt*8);var cdd=T.cd+d;camera.rotation.y+=Math.atan2(sd,cdd);camera.rotation.x-=Math.atan2(rec.y,cdd);if(CARRY.ser==='dog')pipocaColo3p(T);}
 // O apoio visual usa a palma já animada, depois da última correção dos cotovelos.
 function encaixaLuva(T,peso){
  var g=T.gun;if(!g||!g.children[0].userData.armaNova)return;
@@ -22987,7 +23174,7 @@ cargaTeste(function(){cargaRelogio(function(pinta,agora){LOADW=1;var n=0;resetGa
 
   T('CEO 08/11 demo: menu avisa demonstracao em desenvolvimento',function(){
     eq($('demoAviso').textContent,'DEMONSTRAÇÃO · jogo em desenvolvimento');
-    eq($('demoPresente').textContent,'Grátis pela Operação Concursos');
+    eq($('demoPresente').textContent,'Presente para assinantes do Sistema 4P');
     tr($('menu').contains($('demoAviso'))&&$('menu').contains($('demoPresente')),'avisos fora do menu');
   });
   T('ROLAGEM: tela cheia cabe na grade nos quatro estados',function(){
@@ -26285,6 +26472,13 @@ function estFinal(){fresh();S.estPend=true;exitCar(true);enterCar();}
     tr(hip!==null&&hip>top&&hip-top<.12,'quadril '+(hip-top).toFixed(3));tr(!bad.length,'osso dentro da cadeira: '+bad.join(','));tr(pe>GY-.03&&pe<GY+.15,'pe fora do chao '+pe.toFixed(3));
     eq(Math.round(n.m.rotation.y*100),Math.round(Math.PI/2*100),'nao olha pra frente');fresh();
   });
+   T('DAVI PRF CEO 06/12: farda PRF so com ?farda=prf; sem o parametro nenhuma peca PRF; pecas no pacote',function(){
+    eq(PRF.on,QS.get('farda')==='prf','chave da farda');
+    tr(typeof prfQuadro==='function'&&typeof prfAplica==='function','funcoes PRF');
+    var src=prfCarrega.toString();['models/meshy/mascara-regioes-prf.png','texturas/viatura/brasao-prf.webp','models/meshy/bone-prf.glb','models/meshy/cinto-prf.glb','models/meshy/coldre-prf-vazio.glb','models/meshy/pistola-prf.glb'].forEach(function(u){tr(src.indexOf(u)>=0,'peca '+u);});
+    if(!PRF.on){eq(PRF.ini,0,'sem farda nao carrega');eq(PRF.pist,null,'sem farda sem pistola PRF');}
+    tr(prfQuadro.toString().indexOf('ag.visible')>0,'pistola PRF segue a arma do coldre (1 pistola so)');
+   });
   T('PARIDADE JUNIOR CEO 28/11: PS1 e PS2 usam o mesmo corpo HD do Junior que o PS4 (grafico baixo nao troca modelo)',function(){
     tr(!/BAT|GFX|QL\b|MOB/.test(String(hdDe)),'hdDe depende do grafico');tr(/junior:'junior-sentado'/.test(String(hdLoad)),'Junior sem o corpo HD junior-sentado');
     var b0=BAT,j=NPCBY.junior,novo=!j;if(novo)j=addNPC('junior',{},{x:P.x+3,z:P.z+3,yaw:0,mode:'idle',name:'J\u00fanior'});
