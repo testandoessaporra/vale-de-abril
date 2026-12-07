@@ -10864,9 +10864,9 @@ function buildPedagioPRF(mp){
   var flag=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.2,20,12),fm);flag.name='posto-bandeira-oficial-vento';flag.rotation.y=-Math.PI/2;flag.position.set(10.4,gy+5.7,POSTO_Z-5.2);flag.onBeforeRender=function(){fu.value=S.time;};PG.add(flag);
   // Meshy nativo: frente local -X vira -Z no veículo e aponta para a estrada no posto.
   var vx=16.4,vz=POSTO_Z+10;
-  colBox(B,vx,vz,2.12,5.50,Math.PI/2,2.50);
+  if(QS.get('farda')!=='prf')colBox(B,vx,vz,2.12,5.50,Math.PI/2,2.50);/* CEO 07/12: na farda PRF a viatura do posto e a do jogador, posto vazio */
   var base=new THREE.Group(),modelos={},pend={},falhas={},nivel=BAT,ativo='',desejado='';
-  base.name='viatura-prf-estacionada';base.position.set(vx,surfaceY(vx,vz),vz);base.rotation.y=Math.PI/2;PG.add(base);
+  base.name='viatura-prf-estacionada';base.position.set(vx,surfaceY(vx,vz),vz);base.rotation.y=Math.PI/2;if(QS.get('farda')!=='prf')PG.add(base);
   base.userData.gradeAberta=0;
   base.userData.gradePose=function(abertura){base.userData.gradeAberta=clamp(abertura,0,1);if(ativo)cambGradePose(abertura,modelos[ativo]);};
   base.userData.giroflex=function(on){base.userData.giro=!!on;};
@@ -10874,7 +10874,7 @@ function buildPedagioPRF(mp){
     base.userData.prfModular={perfil:id,fonte:'Meshy nativo',comprimento:5.40,largura:vi.userData.largura,colisor:[5.50,2.12],rodas:['roda-frente-esq','roda-frente-dir','roda-tras-esq','roda-tras-dir'],portas:['grade-esq','grade-dir']};
     cambGradePose(base.userData.gradeAberta,vi);vi.traverse(function(o){if(o.isMesh)aparenciaPRF(o,mp.userData.fade||0);});}
   var arquivos={economico:'prf-nativa-economico-33a5c2e94ebc.glb',medio:'prf-nativa-medio-ef49a321c97d.glb',maximo:'prf-nativa-maximo-5b8e37f82778.glb'};
-  prfModeloNivel=function(n){
+  prfModeloNivel=function(n){if(QS.get('farda')==='prf')return;
     // ponytail: uma carga leve na abertura, detalhe do nível só quando a câmera chega a 24 m.
     if(n!==nivel){falhas={};nivel=n;}
     var pedido=QS.get('prfPerfil'),id=base.userData.perto?(arquivos[pedido]?pedido:n===0?'maximo':n===1?'medio':'economico'):'economico';if(MOB||n===2)id='economico';else if(n===1&&id==='maximo')id='medio';
@@ -13949,16 +13949,22 @@ function vidroCabineSUV(raiz,casco,painel,bancos,roda,pose,traseira,terereRua){
  raiz.userData.rpmRua=dash.getObjectByName('agulha-rpm');
 }
 
-/* CEO 06/12: viatura da PRF na farda PRF; a viatura PM (camo, POLICIA MILITAR, insignia do Vale) fica guardada para missoes e skins de PM */
-var VTR_CHAPA=QS.get('farda')==='prf'?'models/meshy/adesivos/branco-prf.jpg':'models/meshy/adesivos/camo.jpg';
-function vtrBrasaoPRF(){var t=new THREE.TextureLoader().load('texturas/viatura/brasao-prf.webp');t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.prf=1;return t;}
-function vtrInscricaoPRF(id){/* porta da PRF: mesma faixa azul e amarela do adesivo da PM, letreiro trocado */
- var im=id.image,W=im.width,H=im.height,c=document.createElement('canvas');c.width=W;c.height=H;var g=c.getContext('2d');
- g.drawImage(im,0,H*.62,W,H*.38,0,H*.62,W,H*.38);
- var tx='POLÍCIA RODOVIÁRIA FEDERAL',s=Math.round(H*.4);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
- do{g.font='900 '+s+'px Arial, Helvetica, sans-serif';s-=2;}while(g.measureText(tx).width>W*.95&&s>20);
- g.lineWidth=Math.max(2,s*.05);g.strokeStyle='#e9edf2';g.strokeText(tx,W/2,H*.4);g.fillStyle='#14233f';g.fillText(tx,W/2,H*.4);
- var t=new THREE.CanvasTexture(c);t.encoding=id.encoding;t.flipY=id.flipY;t.prf=1;if(id.dispose)id.dispose();return t;}
+/* CEO 07/12: na farda PRF a viatura dirigivel e a viatura azul do posto da PRF; a lataria PM fica guardada (so escondida) para missoes e skins de PM */
+function vtrRodaPRF(w){return 'roda-'+(w.front?'frente':'tras')+'-'+(w.piv.position.x<0?'esq':'dir');}
+function vtrPRFNativa(m){
+ gltfTry('models/meshy/prf-nativa-economico-33a5c2e94ebc.glb',function(g){
+  var v=g.scene,u=CAR.userData,s=5.65/5.40,inv=new THREE.Matrix4(),bb=new THREE.Box3(),dy=0;v.name='viatura-prf-dirigivel';
+  m.traverse(function(o){if(o.isMesh)o.visible=false;});if(u.teto)u.teto.visible=false;
+  v.scale.setScalar(s);v.rotation.y=-Math.PI/2;v.position.set(0,0,-.235+.19*s);CAR.add(v);u.prfMeshes=0;v.traverse(function(o){if(o.isMesh)u.prfMeshes++;});/* conta da SUV no selftest */
+  function loc(o){CAR.updateMatrixWorld(true);inv.copy(CAR.matrixWorld).invert();return o.isMesh||o.children.length?bb.setFromObject(o).applyMatrix4(inv).getCenter(new THREE.Vector3()):o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);}
+  function eixo(w){CAR.updateMatrixWorld(true);inv.copy(CAR.matrixWorld).invert();return w.w.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);}
+  u.wheels.forEach(function(w){dy+=(eixo(w).y-loc(v.getObjectByName(vtrRodaPRF(w))).y)/4;});v.position.y+=dy;
+  u.wheels.forEach(function(w){var r=v.getObjectByName(vtrRodaPRF(w)),c=loc(r),e=eixo(w);w.piv.position.x+=c.x-e.x;w.piv.position.z+=c.z-e.z;
+   w.w.traverse(function(o){if(o===w.w)o.layers.disableAll();else if(o.isMesh)o.visible=false;});/* o pneu antigo e pai das rodas novas: some so ele */CAR.updateMatrixWorld(true);w.w.attach(r);});
+  v.traverse(function(o){if(!o.isMesh)return;o.castShadow=true;if(o.material.name==='banco-vermelho')o.material=u.gMatR;else if(o.material.name==='banco-azul')o.material=u.gMatB;else o.material.metalness=Math.min(o.material.metalness,.3);});
+  var folhas=[v.getObjectByName('grade-esq'),v.getObjectByName('grade-dir')];folhas.forEach(function(f){f.traverse(function(o){o.userData.visualVtr=true;});});
+  u.gradeFolhas=folhas;cambGradePose(u.gradeAberta||0);CAR.updateMatrixWorld(true);m.attach(v);u.prfNativa=v;
+ },function(){ERRS.push('viatura PRF do posto indisponivel');});}
 // Suportes medidos nos dois para-choques: a placa traseira entra no rebaixo da carroceria.
 function placasDaViatura(casco,escala){
  if(!casco)return;
@@ -14148,9 +14154,9 @@ if(cascoVtr){capoDaLataria(CAR,cab,cascoVtr);var capoLente=cab.getObjectByName('
  var vol=CAR.userData.vol;funde(vol,vol.children.filter(function(o){return o.isMesh;}),'volante-pecas');
  funde(CAR,CAR.children.filter(function(o){return o.isMesh&&o.material===CAR.userData.tail;}),'lanternas-traseiras');
 })();
-var brasaoPorta=QS.get('farda')==='prf'?vtrBrasaoPRF():texturaInsigniaVale();
-var padraoChapa=new THREE.TextureLoader().load(VTR_CHAPA);padraoChapa.wrapS=padraoChapa.wrapT=THREE.RepeatWrapping;
-new THREE.TextureLoader().load('texturas/viatura/identificacao-portas.webp',function(id){if(QS.get('farda')==='prf')id=vtrInscricaoPRF(id);
+var brasaoPorta=texturaInsigniaVale();
+var padraoChapa=new THREE.TextureLoader().load('models/meshy/adesivos/camo.jpg');padraoChapa.wrapS=padraoChapa.wrapT=THREE.RepeatWrapping;
+new THREE.TextureLoader().load('texturas/viatura/identificacao-portas.webp',function(id){
   id.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   m.updateWorldMatrix(true,true);var baseInv=new THREE.Matrix4().copy(CAR.matrixWorld).invert();
   // A pintura usa a máscara das lentes da carroceria. Vidros, ocupantes e placas têm materiais próprios.
@@ -14182,7 +14188,7 @@ new THREE.TextureLoader().load('texturas/viatura/identificacao-portas.webp',func
      }`).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(mix(normal,geometryNormal,chapa*(1.-max(lenteV,traseiraV))));').replace('diffuseColor.rgb=mix(diffuseColor.rgb,vidroV*.38,tetoV);','diffuseColor.rgb=mix(diffuseColor.rgb,vidroV*.38,tetoV);\nroughnessFactor=mix(roughnessFactor,.68,chapa*(1.-max(lenteV,traseiraV)));');};
    mat.needsUpdate=true;VA.inscricao=true;
  },undefined,function(){ERRS.push('inscrição externa da viatura indisponível');});
-cmi.src =VTR_CHAPA;},undefined,mzErro);new THREE.GLTFLoader().load('models/meshy/roda-pm-0a33e2562a86.glb',instalaRodasPM,undefined,mzErro);}if(mzOk())viaturaMz();
+cmi.src ='models/meshy/adesivos/camo.jpg';if(QS.get('farda')==='prf')vtrPRFNativa(m);},undefined,mzErro);new THREE.GLTFLoader().load('models/meshy/roda-pm-0a33e2562a86.glb',instalaRodasPM,undefined,mzErro);}if(mzOk())viaturaMz();
 function rodaPMNivel(n){
  var u=CAR&&CAR.userData;if(!u||!u.arosPM)return;
  for(var w of u.wheels)w.aroPM.geometry=u.arosPM[n];
@@ -23374,7 +23380,7 @@ cargaTeste(function(){cargaRelogio(function(pinta,agora){LOADW=1;var n=0;resetGa
       var c=m.geometry.attributes.color,base=C(PRO.viatura.livery.base),n=0;for(var i=0;i<c.count;i++)if(Math.abs(c.getX(i)-base.r)<1e-6&&Math.abs(c.getY(i)-base.g)<1e-6&&Math.abs(c.getZ(i)-base.b)<1e-6)n++;tr(n>30,'sem paineis de cor uniforme');});
   });
   T('ordem 35: SUV preserva 30 meshes do backup (CAR sem passageiro)',function(){
-    var n=0;/* +2 adesivos Codex fundidos (exterior e interior), CEO 07/11 */CAR.children.forEach(function(o){if(o!==P1&&o!==PIPA.M.mini)o.traverse(function(m){if(m.isMesh&&!m.userData.adesivo)n++;});});tr(n>=30&&n<=165,'suv '+n)/* portao 22/11: Meshy dx 12/11 + cabine tc 18/11, medido 161 */;
+    var n=0;/* +2 adesivos Codex fundidos (exterior e interior), CEO 07/11 */CAR.children.forEach(function(o){if(o!==P1&&o!==PIPA.M.mini)o.traverse(function(m){if(m.isMesh&&!m.userData.adesivo)n++;});});tr(n>=30&&n<=165+(CAR.userData.prfMeshes||0),'suv '+n)/* farda PRF: + malhas da viatura do posto *//* portao 22/11: Meshy dx 12/11 + cabine tc 18/11, medido 161 */;
   });
   T('ordem 35: abertura e endCut reutilizam a mesma SUV PM',function(){
     resetGame(false);var antes=CAR;eq(S.phase,'cut');eq(CAR.userData.livery,'pm');endCut();eq(CAR,antes);
@@ -26508,12 +26514,12 @@ function estFinal(){fresh();S.estPend=true;exitCar(true);enterCar();}
     var bc=DIALOGO.baile[0];eq(bc.texto,PRF.on?'Colete da PRF. Fala com o Bigode.':'Colete da POLÍCIA MILITAR. Fala com o Bigode.','radio do baile');tr(!bc.mudo&&VOZ[vozH(lineTxt(bc))],'radio do baile sem voz');
     tr(VOZ['210e4b50']&&VOZ['91ba9ed9'],'vozes do desvio cadastradas');
    });
-   T('VIATURA PRF CEO 06/12: com ?farda=prf chapa branca, porta da PRF e brasao da PRF; sem o parametro a viatura PM fica guardada igual',function(){
-    eq(VTR_CHAPA,PRF.on?'models/meshy/adesivos/branco-prf.jpg':'models/meshy/adesivos/camo.jpg','chapa');
-    var br=vtrBrasaoPRF();tr(br.prf,'brasao PRF');br.dispose();tr(!texturaInsigniaVale().prf,'insignia PM virou PRF');
+   T('VIATURA DO POSTO PRF CEO 07/12: com ?farda=prf a viatura dirigivel e a azul do posto e o posto fica vazio; sem o parametro viatura PM e posto iguais',function(){
+    var posto=scene.getObjectByName('viatura-prf-estacionada');
+    if(PRF.on){tr(!posto,'posto ainda tem viatura');tr(/prf-nativa-economico/.test(vtrPRFNativa.toString()),'modelo do posto');}
+    else{tr(posto,'posto PM perdeu a viatura PRF');tr(!CAR.getObjectByName('viatura-prf-dirigivel'),'viatura PM virou PRF');}
     eq(PERFIS.pm.viatura.livery.texto,'POLÍCIA MILITAR','viatura PM guardada');
-    var f=document.createElement('canvas');f.width=1536;f.height=384;var t=vtrInscricaoPRF({image:f,encoding:THREE.sRGBEncoding,flipY:true});
-    eq(t.image.width,1536);eq(t.image.height,384);tr(t.prf,'inscricao PRF');t.dispose();
+    eq(CAR.userData.wheels.map(vtrRodaPRF).sort().join(),'roda-frente-dir,roda-frente-esq,roda-tras-dir,roda-tras-esq','rodas casadas');
    });
   T('PARIDADE JUNIOR CEO 28/11: PS1 e PS2 usam o mesmo corpo HD do Junior que o PS4 (grafico baixo nao troca modelo)',function(){
     tr(!/BAT|GFX|QL\b|MOB/.test(String(hdDe)),'hdDe depende do grafico');tr(/junior:'junior-sentado'/.test(String(hdLoad)),'Junior sem o corpo HD junior-sentado');
