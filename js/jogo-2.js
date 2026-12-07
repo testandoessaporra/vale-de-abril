@@ -13965,6 +13965,13 @@ function vtrPRFNativa(m){
   var folhas=[v.getObjectByName('grade-esq'),v.getObjectByName('grade-dir')];folhas.forEach(function(f){f.traverse(function(o){o.userData.visualVtr=true;});});
   u.gradeFolhas=folhas;cambGradePose(u.gradeAberta||0);CAR.updateMatrixWorld(true);m.attach(v);u.prfNativa=v;
  },function(){ERRS.push('viatura PRF do posto indisponivel');});}
+/* CEO 07/12 'sistema escalavel de viatura': interior por forca. A placa e da viatura (PM = Pato Grosso do Sul, PRF = Rodovia Segura 163);
+   terere e galao sao do Davi e vao com ele em qualquer farda ("o Terere nao e sobre a viatura, o Terere e sobre o Davi"). Forca nova = 1 entrada aqui */
+var CAB_DAVI=[['terere','modelos/terere.glb',-.11,-.08,.24,-.007],['galao-terere','modelos/galao-terere.glb',.085,.045,.345,0]];
+var VTR_CAB={/* escopo global (sem window.): o selftest e forcas futuras leem daqui */
+ pm:{placas:'texturas/viatura/placas-cabine.webp',acessorios:CAB_DAVI},
+ prf:{placas:'texturas/viatura/placas-cabine-prf.webp',acessorios:CAB_DAVI}};
+function vtrCab(){return VTR_CAB[QS.get('farda')==='prf'?'prf':'pm'];}
 // Suportes medidos nos dois para-choques: a placa traseira entra no rebaixo da carroceria.
 function placasDaViatura(casco,escala){
  if(!casco)return;
@@ -14069,7 +14076,7 @@ var terereRua=new THREE.Group();terereRua.name='terere-vista-rua';
   var instrumentos=cab.getObjectByName('instrumentos');instrumentos.material=new THREE.MeshBasicMaterial({map:gt,fog:false,toneMapped:false});
   vol.children.forEach(function(o){if(!o.isMesh)return;o.material=o.geometry.type==='TorusGeometry'?couro:metal;});
   // As duas placas compartilham uma textura e o mesmo material da cabine.
-  var tx=new THREE.TextureLoader().load('texturas/viatura/placas-cabine.webp',undefined,undefined,function(){ERRS.push('textura das placas da cabine');});tx.encoding=THREE.sRGBEncoding;tx.anisotropy=8;
+  var tx=new THREE.TextureLoader().load(vtrCab().placas,undefined,undefined,function(){ERRS.push('textura das placas da cabine');});tx.encoding=THREE.sRGBEncoding;tx.anisotropy=8;
   var letras=new THREE.MeshBasicMaterial({map:tx,fog:false,toneMapped:false});
   function placa(w,h,x,y,z,parte,nome){var geo=new THREE.PlaneGeometry(w,h),uv=geo.attributes.uv;for(var i=0;i<uv.count;i++)uv.setY(i,parte?uv.getY(i)*.5:uv.getY(i)*.5+.5);return peca(geo,letras,x,y,z,1,1,1,0,0,nome);}
   placa(.72,.12,.31,1.245,-.659,0,'SO_O_PAPIRO_LIBERTA');
@@ -14101,7 +14108,7 @@ var terereRua=new THREE.Group();terereRua.name='terere-vista-rua';
       par.rotation.copy(slot.rotation);par.clear();par.add(m.clone());par.userData.modelo='glb';
     },function(){slot.userData.modelo='simples';});}).catch(function(){slot.userData.modelo='simples';});
   }
-  acessorio('terere','modelos/terere.glb',-.11,-.08,.24,-.007);acessorio('galao-terere','modelos/galao-terere.glb',.085,.045,.345,0);
+  vtrCab().acessorios.forEach(function(a){acessorio.apply(null,a);});/* CEO 07/12: banco do carona por forca */
   // Fundir somente estaticos. Fundo, volante e acessorios preservam seus contratos.
   var grupos=new Map();cab.updateMatrixWorld(true);
   cab.children.slice().forEach(function(o){if(!o.isMesh||/^(fundo|revestimento-para-brisa|para-sol|pivo-para-sol|presilha-para-sol|luz-cabine|coluna-b|assoalho|retrovisor|espelho|haste-retrovisor|vidro-lado|para-brisa|LEMBRANCA_PANTANAL|suporte-lembranca|SO_O_PAPIRO_LIBERTA)$/.test(o.name))return;o.updateMatrix();var a=grupos.get(o.material);if(!a){a=[];grupos.set(o.material,a);}var geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();geo.applyMatrix4(o.matrix);a.push(geo);cab.remove(o);});
@@ -26520,6 +26527,12 @@ function estFinal(){fresh();S.estPend=true;exitCar(true);enterCar();}
     else{tr(posto,'posto PM perdeu a viatura PRF');tr(!CAR.getObjectByName('viatura-prf-dirigivel'),'viatura PM virou PRF');}
     eq(PERFIS.pm.viatura.livery.texto,'POLÍCIA MILITAR','viatura PM guardada');
     eq(CAR.userData.wheels.map(vtrRodaPRF).sort().join(),'roda-frente-dir,roda-frente-esq,roda-tras-dir,roda-tras-esq','rodas casadas');
+   });
+   T('CABINE POR FORCA CEO 07/12: placa por forca (PRF Rodovia Segura, PM Pato Grosso do Sul); terere e galao do Davi nas duas fardas',function(){
+    var c=CAR.userData.cab,nomes=function(p){return p.acessorios.map(function(a){return a[0];}).join();};
+    eq(nomes(VTR_CAB.pm),'terere,galao-terere','PM guardada');eq(VTR_CAB.pm.placas,'texturas/viatura/placas-cabine.webp','placas PM');eq(VTR_CAB.prf.acessorios,VTR_CAB.pm.acessorios,'terere e do Davi');
+    eq(vtrCab(),PRF.on?VTR_CAB.prf:VTR_CAB.pm);tr(c.getObjectByName('terere')&&c.getObjectByName('galao-terere'),'terere do Davi sumiu');
+    var im=c.getObjectByName('LEMBRANCA_PANTANAL').material.map.image;tr(!im||im.src.indexOf(vtrCab().placas)>=0,'placa de outra forca');
    });
   T('PARIDADE JUNIOR CEO 28/11: PS1 e PS2 usam o mesmo corpo HD do Junior que o PS4 (grafico baixo nao troca modelo)',function(){
     tr(!/BAT|GFX|QL\b|MOB/.test(String(hdDe)),'hdDe depende do grafico');tr(/junior:'junior-sentado'/.test(String(hdLoad)),'Junior sem o corpo HD junior-sentado');
